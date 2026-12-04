@@ -158,7 +158,14 @@ void AnsiScreenWriter::setCaretPosition(TPoint pos) noexcept
 
 void AnsiScreenWriter::flush() noexcept
 {
+    // Synchronized output (DEC mode 2026): the terminal shows the frame only when all of it has
+    // arrived, so a large frame split across pty reads is never drawn half-updated. Terminals
+    // without the mode ignore both sequences.
+    if (buf.size() == 0) return;
+    static const char syncOn[] = "\x1b[?2026h", syncOff[] = "\x1b[?2026l";
+    con.write(syncOn, sizeof(syncOn) - 1);
     con.write(buf.data(), buf.size());
+    con.write(syncOff, sizeof(syncOff) - 1);
     buf.clear();
 }
 
